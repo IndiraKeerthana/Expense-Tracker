@@ -1,8 +1,18 @@
 import csv
+import math
 from datetime import datetime
 from collections import defaultdict
 
 FILENAME = 'expenses.csv'
+
+def validate_expense(date, category, amount):
+    if datetime.strptime(date, "%Y-%m-%d").strftime("%Y-%m-%d") != date:
+        raise ValueError("Date must be YYYY-MM-DD.")
+    value = float(amount)
+    if not category.strip() or not math.isfinite(value) or value <= 0:
+        raise ValueError("Enter a category and a positive finite amount.")
+    return value
+
 
 # 📁 Create the CSV file if it's missing
 def init_file():
@@ -20,6 +30,11 @@ def add_expense():
     amount = input("Enter amount: ")
     note = input("Add a short note (optional): ")
 
+    try:
+        amount = validate_expense(date, category, amount)
+    except ValueError:
+        print("Invalid date, category, or amount. Expense not recorded.")
+        return
     with open(FILENAME, 'a', newline='') as file:
         writer = csv.writer(file)
         writer.writerow([date, category, amount, note])
@@ -32,11 +47,19 @@ def view_expenses():
         with open(FILENAME, 'r') as file:
             reader = csv.reader(file)
             for i, row in enumerate(reader):
+                if len(row) != 4:
+                    print("Skipping malformed row.")
+                    continue
                 if i == 0:
                     print(f"{row[0]:<12} | {row[1]:<10} | {row[2]:<8} | {row[3]}")
                     print("-" * 50)
                 else:
-                    print(f"{row[0]:<12} | {row[1]:<10} | ₹{float(row[2]):<7.2f} | {row[3]}")
+                    try:
+                        amount = validate_expense(row[0], row[1], row[2])
+                    except ValueError:
+                        print("Skipping malformed row.")
+                        continue
+                    print(f"{row[0]:<12} | {row[1]:<10} | ₹{amount:<7.2f} | {row[3]}")
     except FileNotFoundError:
         print(" No expenses file found yet.")
 
@@ -49,14 +72,18 @@ def summarize_expenses():
     try:
         with open(FILENAME, 'r') as file:
             reader = csv.reader(file)
-            headers = next(reader)
+            headers = next(reader, [])
+            if len(headers) != 4:
+                print("No valid expense header found.")
+                return
             print("\n Stored Expenses:")
             print(f"{headers[0]:<12} | {headers[1]:<10} | {headers[2]:<8} | {headers[3]}")
             print("-" * 50)
 
-            for date_str, category, amount, note in reader:
+            for row in reader:
                 try:
-                    amount = float(amount)
+                    date_str, category, raw_amount, note = row
+                    amount = validate_expense(date_str, category, raw_amount)
                     total += amount
                     category_totals[category] += amount
 
@@ -65,7 +92,7 @@ def summarize_expenses():
 
                     print(f"{date_str:<12} | {category:<10} | ₹{amount:<7.2f} | {note}")
                 except ValueError:
-                    print(f" Skipping malformed entry: {date_str}, {category}, {amount}, {note}")
+                    print("Skipping malformed entry.")
 
         print(f"\n Total Spent: ₹{total:.2f}")
 

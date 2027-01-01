@@ -1,3 +1,14 @@
+import math
+from datetime import datetime
+
+def validate_expense(date, category, amount):
+    if datetime.strptime(date, "%Y-%m-%d").strftime("%Y-%m-%d") != date:
+        raise ValueError("Date must be YYYY-MM-DD.")
+    value = float(amount)
+    if not category.strip() or not math.isfinite(value) or value <= 0:
+        raise ValueError("Enter a category and a positive finite amount.")
+    return value
+
 # A list to store all the expenses
 expenses = []
 
@@ -8,10 +19,16 @@ def add_expense():
     amount = input("Amount: ")
     note = input("Note (optional): ")
 
+    try:
+        amount = validate_expense(date, category, amount)
+    except ValueError:
+        print("Invalid date, category, or amount. Expense not added.")
+        return
+
     expense = {
         "date": date,
         "category": category,
-        "amount": float(amount),
+        "amount": amount,
         "note": note
     }
     expenses.append(expense)
